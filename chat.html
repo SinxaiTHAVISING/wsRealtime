@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Realtime Chat Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-100 flex flex-col items-center p-6">
+    <h1 class="text-2xl font-bold mb-4">Realtime Chat Test</h1>
+
+    <!-- User and Room selection -->
+    <div class="mb-4 w-full max-w-md">
+      <label class="block mb-2">
+        User ID:
+        <input
+          id="userId"
+          type="number"
+          value="1"
+          class="border rounded px-2 py-1 w-full"
+        />
+      </label>
+      <label class="block mb-2">
+        Room ID:
+        <input
+          id="roomId"
+          type="number"
+          value="1"
+          class="border rounded px-2 py-1 w-full"
+        />
+      </label>
+      <button
+        id="joinBtn"
+        class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 w-full"
+      >
+        Join Room
+      </button>
+    </div>
+
+    <!-- Chat box -->
+    <div
+      id="chat"
+      class="w-full max-w-md h-96 bg-white rounded shadow p-4 overflow-y-auto flex flex-col gap-2 mb-4"
+    >
+      <!-- Messages will appear here -->
+    </div>
+
+    <!-- Input message -->
+    <div class="w-full max-w-md flex gap-2">
+      <input
+        id="messageInput"
+        type="text"
+        placeholder="Type a message..."
+        class="flex-1 border rounded px-2 py-1"
+      />
+      <button
+        id="sendBtn"
+        class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
+      >
+        Send
+      </button>
+    </div>
+
+    <div id="orders">
+    </div>
+
+    <script>
+      let ws;
+      const chatDiv = document.getElementById("chat");
+      const userIdInput = document.getElementById("userId");
+      const roomIdInput = document.getElementById("roomId");
+      const messageInput = document.getElementById("messageInput");
+
+      let currentRoomId = null;
+      let currentUserId = null;
+
+  //     document.getElementById("joinBtn").addEventListener("click", () => {
+  //       // ถ้ามี connection เก่า -> ปิดก่อน
+  //       if (ws && ws.readyState === WebSocket.OPEN) {
+  //         // ส่ง leave message
+  //         ws.send(
+  //           JSON.stringify({
+  //             type: "LEAVE",
+  //             roomId: currentRoomId,
+  //             userId: currentUserId,
+  //           }),
+  //         );
+  //         ws.close();
+  //       }
+  //       currentRoomId = String(roomIdInput.value);
+  //       currentUserId = String(userIdInput.value);
+  //       ws = new WebSocket("ws://localhost:3000");
+  //       //test order
+  //       ws.onopen = () => {
+  //         ws.send(
+  //           JSON.stringify({
+  //             type: "JOIN",
+  //             roomId: "store_12",
+  //           }),
+  //         );
+  //       };
+  //       ws.onmessage = (event) => {
+  //         const msg = JSON.parse(event.data);
+
+  //         if (msg.type === "NEW_ORDER") {
+  //           showOrder(msg.data);
+  //         }
+  //       };
+
+  //       function showOrder(order) {
+  //         const box = document.createElement("div");
+  //         box.className = "p-3 bg-yellow-100 rounded mb-2";
+
+  //         box.innerHTML = `
+  //   <div><b>Order #${order.id}</b></div>
+  //   <div>Total: ${order.total}</div>
+  //   <div>Status: ${order.status}</div>
+  // `;
+
+  //         document.getElementById("orders").prepend(box);
+  //       }
+  //       ////////////
+
+  //       ws.onopen = () => {
+  //         ws.send(JSON.stringify({ type: "JOIN", roomId: currentRoomId }));
+  //         addMessage("System", `Joined room ${currentRoomId}`, "system");
+  //       };
+
+  //       ws.onmessage = (event) => {
+  //         const msg = JSON.parse(event.data);
+  //         if (msg.type === "MESSAGE") {
+  //           const isMe = msg.data.user.id === currentUserId;
+  //           addMessage(
+  //             msg.data.user.username,
+  //             msg.data.content,
+  //             isMe ? "right" : "left",
+  //           );
+  //         }
+  //       };
+
+  //       ws.onclose = () => {
+  //         addMessage("System", "Disconnected from server", "system");
+  //       };
+  //     });
+      document.getElementById("joinBtn").addEventListener("click", () => {
+  // ปิด connection เก่า
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.close();
+  }
+
+  currentRoomId = String(roomIdInput.value);
+  currentUserId = String(userIdInput.value);
+
+  ws = new WebSocket("ws://localhost:3000");
+
+  ws.onopen = () => {
+    // join chat room
+    ws.send(JSON.stringify({
+      type: "JOIN",
+      roomId: currentRoomId
+    }));
+
+    // join store room (สำหรับ order realtime)
+    ws.send(JSON.stringify({
+      type: "JOIN_STORE",
+      storeId: "19"
+    }));
+
+    addMessage("System", `Joined room ${currentRoomId}`, "system");
+  };
+
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+
+    // 🔥 CHAT MESSAGE
+    if (msg.type === "MESSAGE") {
+      const isMe = msg.data.user.id === currentUserId;
+
+      addMessage(
+        msg.data.user.username,
+        msg.data.content,
+        isMe ? "right" : "left"
+      );
+    }
+
+    // 🔥 ORDER REALTIME
+    if (msg.type === "NEW_ORDER") {
+      showOrder(msg.data);
+    }
+  };
+
+  ws.onclose = () => {
+    addMessage("System", "Disconnected from server", "system");
+  };
+});
+
+function showOrder(order) {
+  const box = document.createElement("div");
+  box.className = "p-3 bg-yellow-100 rounded mb-2";
+
+  box.innerHTML = `
+    <div><b>Order #${order.storeId}</b></div>
+    <div>Total: ${order.total}</div>
+    <div>Status: ${order.status}</div>
+  `;
+
+  document.getElementById("orders").prepend(box);
+}
+
+
+
+
+
+      document.getElementById("sendBtn").addEventListener("click", () => {
+        const content = messageInput.value.trim();
+        if (!content) return;
+        if (!ws || ws.readyState !== 1) {
+          alert("WebSocket not connected!");
+          return;
+        }
+
+        ws.send(
+          JSON.stringify({
+            type: "MESSAGE",
+            roomId: currentRoomId,
+            userId: currentUserId,
+            content,
+          }),
+        );
+
+        messageInput.value = "";
+      });
+
+      function addMessage(sender, text, position = "left") {
+        const div = document.createElement("div");
+        div.classList.add("flex");
+        if (position === "right") div.classList.add("justify-end");
+        else if (position === "system") div.classList.add("justify-center");
+
+        const msgBox = document.createElement("div");
+        msgBox.classList.add(
+          "px-3",
+          "py-2",
+          "rounded",
+          "max-w-xs",
+          "break-words",
+        );
+        if (position === "right")
+          msgBox.classList.add("bg-blue-500", "text-white", "rounded-br-none");
+        else if (position === "left")
+          msgBox.classList.add(
+            "bg-gray-200",
+            "text-gray-800",
+            "rounded-bl-none",
+          );
+        else if (position === "system")
+          msgBox.classList.add("bg-yellow-200", "text-gray-800", "italic");
+
+        msgBox.innerHTML =
+          position === "system"
+            ? text
+            : `<span class="font-bold">${sender}:</span> ${text}`;
+        div.appendChild(msgBox);
+        chatDiv.appendChild(div);
+        chatDiv.scrollTop = chatDiv.scrollHeight;
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,50 @@
+
+generator client {
+  // provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  id       String      @id @default(uuid())
+  username String   @unique
+  messages Message[]
+  rooms    RoomMember[]
+}
+
+model Room {
+  id          String          @id @default(uuid())
+  name        String?
+  isGroup     Boolean      @default(false)
+  members     RoomMember[]
+  messages    Message[]
+}
+
+model RoomMember {
+  id     String   @id @default(uuid())
+  userId String
+  roomId String
+  user   User  @relation(fields: [userId], references: [id])
+  room   Room  @relation(fields: [roomId], references: [id])
+  @@unique([userId, roomId])
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  content   String
+  userId    String
+  roomId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  room      Room     @relation(fields: [roomId], references: [id])
+}
+
+//test model 
+model order {
+  storeId String @id @default(uuid())
+  total Int
+  status String
+}
